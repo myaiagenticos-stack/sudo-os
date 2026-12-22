@@ -21,7 +21,7 @@ jobs:
           set -euo pipefail
           mkdir chunks && cd chunks
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/v0.2.0" --jq '.id' > /tmp/relid
-          gh api "repos/$GITHUB_REPOSITORY/releases/$(cat /tmp/relid)/assets?per_page=100" --paginate --jq '.[] | select(.name | startswith("b2chunk-")) | "\(.name) \(.id)"' > /tmp/list.txt
+          gh api "repos/$GITHUB_REPOSITORY/releases/$(cat /tmp/relid)/assets?per_page=100" --paginate --jq '.[] | select(.name | startswith("b2chunk-")) | "\(.name) \(.browser_download_url)"' > /tmp/list.txt
           wc -l /tmp/list.txt; sort -o /tmp/list.txt /tmp/list.txt
           cat /tmp/list.txt | xargs -P 8 -n 2 sh -c 'curl -sfL --retry 5 --retry-all-errors -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" -o "$0" "https://api.github.com/repos/'"$GITHUB_REPOSITORY"'/releases/assets/$1"'
           ls | wc -l
