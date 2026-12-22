@@ -21,9 +21,7 @@ jobs:
           set -euo pipefail
           mkdir chunks && cd chunks
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/v0.2.0" --jq '.id' > /tmp/relid
-          gh api "repos/$GITHUB_REPOSITORY/releases/$(cat /tmp/relid)/assets?per_page=100" --paginate --jq '.[] | select(.name | startswith("b2chunk-")) | "\(.name) \(.browser_download_url)"' > /tmp/list.txt
-          wc -l /tmp/list.txt; sort -o /tmp/list.txt /tmp/list.txt; head -1 /tmp/list.txt; tail -1 /tmp/list.txt
-          cat /tmp/list.txt | xargs -P 8 -n 2 sh -c 'curl -sfL --retry 5 --retry-all-errors -o "$0" "$1"'
+          gh release download v0.2.0 --repo "$GITHUB_REPOSITORY" --pattern 'b2chunk-*'
           ls | wc -l
           cat b2chunk-* > "../$PART"
           cd ..; rm -rf chunks
