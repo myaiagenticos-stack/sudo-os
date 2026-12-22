@@ -23,7 +23,23 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/v0.2.0" --jq '.id' > /tmp/relid
           gh api "repos/$GITHUB_REPOSITORY/releases/$(cat /tmp/relid)/assets?per_page=100" --paginate --jq '.[] | select(.name | startswith("b2chunk-")) | "\(.name) \(.browser_download_url)"' > /tmp/list.txt
           wc -l /tmp/list.txt; sort -o /tmp/list.txt /tmp/list.txt
-          cat /tmp/list.txt | xargs -P 8 -n 2 sh -c 'curl -sfL --retry 5 --retry-all-errors -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" -o "$0" "https://api.github.com/repos/'"$GITHUB_REPOSITORY"'/releases/assets/$1"'
+          python3 - <<'PYEOF'
+          import urllib.request, time
+          from concurrent.futures import ThreadPoolExecutor
+          items=[l.split() for l in open('/tmp/list.txt') if l.strip()]
+          def dl(it):
+              name,url=it
+              for a in range(10):
+                  try:
+                      req=urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0'})
+                      with urllib.request.urlopen(req,timeout=120) as r: data=r.read()
+                      open(name,'wb').write(data); return name
+                  except Exception as e:
+                      print(name,a,repr(e)[:120],flush=True); time.sleep(5*(a+1))
+              raise RuntimeError(name)
+          with ThreadPoolExecutor(max_workers=8) as ex:
+              print(len(list(ex.map(dl,items))))
+          PYEOF
           ls | wc -l
           cat b2chunk-* > "../$PART"
           cd ..; rm -rf chunks
