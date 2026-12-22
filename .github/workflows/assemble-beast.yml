@@ -13,10 +13,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir chunks && cd chunks
-          gh release download v0.2.0 --repo "$GITHUB_REPOSITORY" --pattern 'b2chunk-*'
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/v0.2.0" --jq '.id' > /tmp/relid
+          gh api "repos/$GITHUB_REPOSITORY/releases/$(cat /tmp/relid)/assets?per_page=100" --paginate --jq '.[] | select(.name | startswith("b2chunk-")) | "\(.name) \(.browser_download_url)"' > /tmp/list.txt
+          wc -l /tmp/list.txt
+          cat /tmp/list.txt | xargs -P 16 -n 2 sh -c 'curl -sfL -o "$0" "$1"'
           ls | wc -l
           cat b2chunk-* > ../sudo-os-0.2.0-beast-amd64.iso
           cd ..
+          rm -rf chunks
           echo "51c8ead654cfb6cba7df183f41f31e395616d687e305518f5f881071277c267b  sudo-os-0.2.0-beast-amd64.iso" | sha256sum -c -
           split -b 1992294400 -d -a 2 sudo-os-0.2.0-beast-amd64.iso sudo-os-0.2.0-beast-amd64.iso.part
           mv sudo-os-0.2.0-beast-amd64.iso.part02 sudo-os-0.2.0-beast-amd64.iso.part03
@@ -25,7 +29,7 @@ jobs:
           sha256sum sudo-os-0.2.0-beast-amd64.iso.part* sudo-os-0.2.0-beast-amd64.iso > sudo-os-0.2.0-beast-amd64.iso.sha256sums
           cat sudo-os-0.2.0-beast-amd64.iso.sha256sums
           gh release upload v0.2.0 sudo-os-0.2.0-beast-amd64.iso.part01 sudo-os-0.2.0-beast-amd64.iso.part02 sudo-os-0.2.0-beast-amd64.iso.part03 sudo-os-0.2.0-beast-amd64.iso.sha256sums --repo "$GITHUB_REPOSITORY" --clobber
-          for id in $(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v0.2.0" --paginate --jq '.assets[] | select(.name | startswith("b2chunk-") or startswith("beast-chunk-")) | .id'); do
-            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$id"
-          done
+          gh api "repos/$GITHUB_REPOSITORY/releases/$(cat /tmp/relid)/assets?per_page=100" --paginate --jq '.[] | select(.name | startswith("b2chunk-") or startswith("beast-chunk-")) | .id' > /tmp/ids.txt
+          wc -l /tmp/ids.txt
+          cat /tmp/ids.txt | xargs -P 16 -n 1 sh -c 'gh api -X DELETE "repos/'"$GITHUB_REPOSITORY"'/releases/assets/$0" || true'
           gh release view v0.2.0 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "\(.name) \(.size) \(.state)"'
