@@ -1,0 +1,31 @@
+name: Assemble Beast ISO
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download chunks, assemble, verify, split, upload parts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir chunks && cd chunks
+          gh release download v0.2.0 --repo "$GITHUB_REPOSITORY" --pattern 'b2chunk-*'
+          ls | wc -l
+          cat b2chunk-* > ../sudo-os-0.2.0-beast-amd64.iso
+          cd ..
+          echo "51c8ead654cfb6cba7df183f41f31e395616d687e305518f5f881071277c267b  sudo-os-0.2.0-beast-amd64.iso" | sha256sum -c -
+          split -b 1992294400 -d -a 2 sudo-os-0.2.0-beast-amd64.iso sudo-os-0.2.0-beast-amd64.iso.part
+          mv sudo-os-0.2.0-beast-amd64.iso.part02 sudo-os-0.2.0-beast-amd64.iso.part03
+          mv sudo-os-0.2.0-beast-amd64.iso.part01 sudo-os-0.2.0-beast-amd64.iso.part02
+          mv sudo-os-0.2.0-beast-amd64.iso.part00 sudo-os-0.2.0-beast-amd64.iso.part01
+          sha256sum sudo-os-0.2.0-beast-amd64.iso.part* sudo-os-0.2.0-beast-amd64.iso > sudo-os-0.2.0-beast-amd64.iso.sha256sums
+          cat sudo-os-0.2.0-beast-amd64.iso.sha256sums
+          gh release upload v0.2.0 sudo-os-0.2.0-beast-amd64.iso.part01 sudo-os-0.2.0-beast-amd64.iso.part02 sudo-os-0.2.0-beast-amd64.iso.part03 sudo-os-0.2.0-beast-amd64.iso.sha256sums --repo "$GITHUB_REPOSITORY" --clobber
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v0.2.0" --paginate --jq '.assets[] | select(.name | startswith("b2chunk-") or startswith("beast-chunk-")) | .id'); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$id"
+          done
+          gh release view v0.2.0 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "\(.name) \(.size) \(.state)"'
