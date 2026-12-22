@@ -1,0 +1,25 @@
+name: Assemble ISO
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download parts, assemble, verify, upload single ISO
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir parts && cd parts
+          gh release download v0.1.0 --repo "$GITHUB_REPOSITORY" --pattern 'sudo-os-0.1.0-amd64.iso.part*'
+          ls | wc -l
+          cat sudo-os-0.1.0-amd64.iso.part* > ../sudo-os-0.1.0-amd64.iso
+          cd ..
+          echo "d1cb3599f6c17a745c0b48e1fa362c91d1fb71505bb0623d09106e53d13553eb  sudo-os-0.1.0-amd64.iso" | sha256sum -c -
+          gh release upload v0.1.0 sudo-os-0.1.0-amd64.iso --repo "$GITHUB_REPOSITORY" --clobber
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/releases/tags/v0.1.0" --jq '.assets[] | select(.name | contains(".part")) | .id'); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/assets/$id"
+          done
+          gh release view v0.1.0 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "\(.name) \(.size) \(.state)"'
