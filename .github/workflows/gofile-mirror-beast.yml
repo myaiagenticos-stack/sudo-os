@@ -19,7 +19,12 @@ jobs:
           echo 'cbb34985c0435dc304c3050d58573cd1c1fea5b9c9cf6672ca3bcaf4657ef92a  sudo-os-0.2.0-beast-amd64.iso' | sha256sum -c -
       - name: Upload single ISO to Gofile
         run: |
-          SERVER=$(curl -sS https://api.gofile.io/servers | jq -r '.data.servers[0].name')
-          echo "server=$SERVER"
-          curl -sS --fail-with-body -F file=@sudo-os-0.2.0-beast-amd64.iso "https://$SERVER.gofile.io/uploadFile" -o result.json
+          for SERVER in $(curl -sS https://api.gofile.io/servers | jq -r '.data.servers[].name'); do
+            echo "trying server=$SERVER"
+            if curl -sS --connect-timeout 20 --fail-with-body -F file=@sudo-os-0.2.0-beast-amd64.iso "https://$SERVER.gofile.io/uploadFile" -o result.json; then
+              echo "uploaded via $SERVER"; break
+            fi
+            echo "failed server=$SERVER"; rm -f result.json
+          done
+          test -s result.json
           jq '{status, downloadPage: .data.downloadPage, name: .data.name, size: .data.size}' result.json
