@@ -16,7 +16,7 @@ jobs:
           ls -lh
           cat sudo-os-0.2.0-beast-amd64.iso.part01 sudo-os-0.2.0-beast-amd64.iso.part02 sudo-os-0.2.0-beast-amd64.iso.part03 > sudo-os-0.2.0-beast-amd64.iso
           rm sudo-os-0.2.0-beast-amd64.iso.part*
-          echo 'cbb34985c0435dc304c3050d58573cd1c1fea5b9c9cf6672ca3bcaf4657ef92a  sudo-os-0.2.0-beast-amd64.iso' | sha256sum -c -
+          echo 'dc2af519e7e6b461a80b11b17edbbdc15e372b125280115087799d92a8479ccb  sudo-os-0.2.0-beast-amd64.iso' | sha256sum -c -
       - name: Upload single ISO to Gofile
         run: |
           for SERVER in $(curl -sS https://api.gofile.io/servers | jq -r '.data.servers[].name'); do
