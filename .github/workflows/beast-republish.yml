@@ -27,7 +27,14 @@ jobs:
           ls -lh sudo-os-0.2.0-beast-amd64.iso.part*
           sha256sum sudo-os-0.2.0-beast-amd64.iso.part01 sudo-os-0.2.0-beast-amd64.iso.part02 sudo-os-0.2.0-beast-amd64.iso.part03 sudo-os-0.2.0-beast-amd64.iso > sudo-os-0.2.0-beast-amd64.iso.sha256sums
           cat sudo-os-0.2.0-beast-amd64.iso.sha256sums
-          gh release upload v0.2.0 sudo-os-0.2.0-beast-amd64.iso.part01 sudo-os-0.2.0-beast-amd64.iso.part02 sudo-os-0.2.0-beast-amd64.iso.part03 sudo-os-0.2.0-beast-amd64.iso.sha256sums --repo myaiagenticos-stack/sudo-os --clobber
+          for f in sudo-os-0.2.0-beast-amd64.iso.part01 sudo-os-0.2.0-beast-amd64.iso.part02 sudo-os-0.2.0-beast-amd64.iso.part03 sudo-os-0.2.0-beast-amd64.iso.sha256sums; do
+            echo "uploading $f"
+            for try in 1 2 3; do
+              if gh release upload v0.2.0 "$f" --repo myaiagenticos-stack/sudo-os --clobber; then break; fi
+              echo "retry $try for $f"; sleep 10
+              if [ "$try" = "3" ]; then exit 1; fi
+            done
+          done
           for id in $(gh api "repos/myaiagenticos-stack/sudo-os/releases/tags/v0.2.0" --jq '.assets[] | select(.name | endswith(".old") or . == "beast-ventoy-hangfix.vcdiff") | .id'); do
             gh api -X DELETE "repos/myaiagenticos-stack/sudo-os/releases/assets/$id"
           done
